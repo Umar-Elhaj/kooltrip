@@ -1,0 +1,9 @@
+{
+  "notice": "Simplified demo rules. Not travel advice. Always check with the official authorities.",
+  "rules": [
+    {"nationality": "CM", "country": "AE", "entry_visa_required": true, "transit_visa_required": false, "passport_valid_months": 6},
+    {"nationality": "CM", "country": "FR", "entry_visa_required": true, "transit_visa_required": true, "passport_valid_months": 3},
+    {"nationality": "CM", "country": "ET", "entry_visa_required": true, "transit_visa_required": false, "passport_valid_months": 6},
+    {"nationality": "CM", "country": "TR", "entry_visa_required": true, "transit_visa_required": false, "passport_valid_months": 6}
+  ]
+}

@@ -1,0 +1,5 @@
+[
+  {"id": "h1", "name": "Creekside Rooms", "district": "Deira", "stars": 3, "price_per_night": 390, "currency": "AED"},
+  {"id": "h2", "name": "Bay Court Hotel", "district": "Business Bay", "stars": 4, "price_per_night": 620, "currency": "AED"},
+  {"id": "h3", "name": "Gate Quarter Hotel", "district": "DIFC", "stars": 5, "price_per_night": 1080, "currency": "AED"}
+]

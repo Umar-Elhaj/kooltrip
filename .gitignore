@@ -1,0 +1,8 @@
+.env
+__pycache__/
+.venv/
+node_modules/
+*.db
+.pytest_cache/
+registration_details.docx
+REGISTRATION_ANSWERS.md

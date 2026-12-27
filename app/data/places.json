@@ -1,0 +1,25 @@
+{
+  "airports": {
+    "DLA": {"city": "Douala", "country": "CM", "tz": "Africa/Douala"},
+    "DXB": {"city": "Dubai", "country": "AE", "tz": "Asia/Dubai"},
+    "ADD": {"city": "Addis Ababa", "country": "ET", "tz": "Africa/Addis_Ababa"},
+    "IST": {"city": "Istanbul", "country": "TR", "tz": "Europe/Istanbul"},
+    "CDG": {"city": "Paris", "country": "FR", "tz": "Europe/Paris"}
+  },
+  "transfer_minutes": {
+    "DXB": {"DIFC": 25, "Business Bay": 30, "Dubai Marina": 45, "Deira": 15}
+  },
+  "served_destinations": {"Dubai": "DXB"},
+  "district_minutes": {
+    "Deira": {"DIFC": 20, "Business Bay": 25},
+    "Business Bay": {"DIFC": 10, "Business Bay": 5},
+    "DIFC": {"DIFC": 5, "Business Bay": 10}
+  },
+  "arrival_buffer_minutes": 60,
+  "departure_buffer_minutes": 150,
+  "min_connection_minutes": 60,
+  "calendar_notes": [
+    {"country": "AE", "from": "2027-02-08", "to": "2027-03-09", "name": "Ramadan (expected dates)", "effect": "Shorter working hours. Avoid daytime meals in meeting plans."}
+  ],
+  "xaf_per_unit": {"XAF": 1, "AED": 155, "EUR": 655.957, "USD": 569}
+}

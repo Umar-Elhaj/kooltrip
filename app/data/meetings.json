@@ -1,0 +1,8 @@
+[
+  {"id": "m1", "traveller_id": "amina", "title": "Investment committee", "with": "Falaj Capital", "city": "Dubai", "district": "DIFC",
+   "start": "2027-02-11T10:00", "minutes": 60, "priority": "high", "online_possible": false, "alternative_starts": ["2027-02-12T11:15"]},
+  {"id": "m2", "traveller_id": "amina", "title": "Supplier contract review", "with": "Marsa Industrial", "city": "Dubai", "district": "Business Bay",
+   "start": "2027-02-11T15:00", "minutes": 60, "priority": "high", "online_possible": false, "alternative_starts": []},
+  {"id": "m3", "traveller_id": "amina", "title": "Logistics partner introduction", "with": "Dhow Freight", "city": "Dubai", "district": "DIFC",
+   "start": "2027-02-12T09:30", "minutes": 45, "priority": "medium", "online_possible": true, "alternative_starts": []}
+]

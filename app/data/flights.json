@@ -1,0 +1,32 @@
+{
+  "legs": {
+    "BA101": {"carrier": "Blue Acacia Air", "from": "DLA", "to": "ADD", "dep": "2027-02-10T13:30", "arr": "2027-02-10T20:30"},
+    "BA202": {"carrier": "Blue Acacia Air", "from": "ADD", "to": "DXB", "dep": "2027-02-10T22:45", "arr": "2027-02-11T03:45"},
+    "BA204": {"carrier": "Blue Acacia Air", "from": "ADD", "to": "DXB", "dep": "2027-02-11T08:00", "arr": "2027-02-11T13:00"},
+    "SW310": {"carrier": "Straitwing", "from": "DLA", "to": "IST", "dep": "2027-02-09T22:50", "arr": "2027-02-10T07:50"},
+    "SW412": {"carrier": "Straitwing", "from": "IST", "to": "DXB", "dep": "2027-02-10T11:00", "arr": "2027-02-10T16:20"},
+    "SW314": {"carrier": "Straitwing", "from": "DLA", "to": "IST", "dep": "2027-02-10T22:50", "arr": "2027-02-11T07:50"},
+    "SW416": {"carrier": "Straitwing", "from": "IST", "to": "DXB", "dep": "2027-02-11T11:00", "arr": "2027-02-11T16:20"},
+    "LL501": {"carrier": "Lumen Lines", "from": "DLA", "to": "CDG", "dep": "2027-02-09T23:00", "arr": "2027-02-10T05:50"},
+    "LL602": {"carrier": "Lumen Lines", "from": "CDG", "to": "DXB", "dep": "2027-02-10T10:00", "arr": "2027-02-10T19:50"},
+    "LL505": {"carrier": "Lumen Lines", "from": "DLA", "to": "CDG", "dep": "2027-02-10T17:00", "arr": "2027-02-10T23:50"},
+    "LL606": {"carrier": "Lumen Lines", "from": "CDG", "to": "DXB", "dep": "2027-02-11T01:30", "arr": "2027-02-11T11:20"},
+    "BA203": {"carrier": "Blue Acacia Air", "from": "DXB", "to": "ADD", "dep": "2027-02-13T09:45", "arr": "2027-02-13T12:45"},
+    "BA102": {"carrier": "Blue Acacia Air", "from": "ADD", "to": "DLA", "dep": "2027-02-13T14:30", "arr": "2027-02-13T17:30"},
+    "SW413": {"carrier": "Straitwing", "from": "DXB", "to": "IST", "dep": "2027-02-13T14:20", "arr": "2027-02-13T18:00"},
+    "SW311": {"carrier": "Straitwing", "from": "IST", "to": "DLA", "dep": "2027-02-13T20:00", "arr": "2027-02-14T01:00"}
+  },
+  "itineraries": [
+    {"id": "out-add", "legs": ["BA101", "BA202"], "price": 412000, "currency": "XAF"},
+    {"id": "out-ist", "legs": ["SW310", "SW412"], "price": 486000, "currency": "XAF"},
+    {"id": "out-cdg", "legs": ["LL501", "LL602"], "price": 395000, "currency": "XAF"},
+    {"id": "out-cdg-late", "legs": ["LL505", "LL606"], "price": 455000, "currency": "XAF"},
+    {"id": "out-ist-late", "legs": ["SW314", "SW416"], "price": 510000, "currency": "XAF"},
+    {"id": "out-add-next", "legs": ["BA101", "BA204"], "price": 412000, "currency": "XAF"},
+    {"id": "back-add", "legs": ["BA203", "BA102"], "price": 398000, "currency": "XAF"},
+    {"id": "back-ist", "legs": ["SW413", "SW311"], "price": 471000, "currency": "XAF"}
+  ],
+  "disruptions": [
+    {"id": "delay-ba101", "leg": "BA101", "delay_minutes": 240, "announced_at": "2027-02-10T11:45", "airport": "DLA", "reason": "Late arrival of the aircraft", "rebooking_fee": 0}
+  ]
+}

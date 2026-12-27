@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kooltrip</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23ffc72c'/><path d='M9 7v18M23 7L10 17l13 8' stroke='%2316181d' stroke-width='4' fill='none'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <span class="brand">Kooltrip</span>
+    <span class="simulated" data-t="simulated"></span>
+    <button id="lang" type="button"></button>
+  </header>
+  <main>
+    <section class="ask">
+      <h1 data-t="title"></h1>
+      <p class="lead" data-t="lead"></p>
+      <form id="form">
+        <label for="request" data-t="label"></label>
+        <textarea id="request" rows="4" minlength="10" maxlength="1000" required></textarea>
+        <button type="submit" data-t="submit"></button>
+      </form>
+      <ol id="steps" aria-live="polite"></ol>
+      <div id="status" role="status"></div>
+      <form id="answer" hidden>
+        <label for="reply" id="question"></label>
+        <textarea id="reply" rows="2" maxlength="500" required></textarea>
+        <button type="submit" data-t="answer"></button>
+      </form>
+      <form id="access" hidden>
+        <label for="code" data-t="codeLabel"></label>
+        <input id="code" type="password" autocomplete="off" required>
+        <button type="submit" data-t="codeSubmit"></button>
+      </form>
+      <button id="delete" type="button" class="plain" data-t="delete" hidden></button>
+    </section>
+    <section class="board" aria-labelledby="board-title">
+      <h2 id="board-title" data-t="board"></h2>
+      <p id="traveller"></p>
+      <div id="days"></div>
+      <p id="note" class="note" hidden></p>
+    </section>
+    <section id="plans" aria-labelledby="plans-title" hidden>
+      <h2 id="plans-title"></h2>
+      <p id="plans-lead"></p>
+      <div id="cards"></div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
