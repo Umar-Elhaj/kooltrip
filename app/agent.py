@@ -1,9 +1,10 @@
 """The planning agent: the AI chooses the tools, fixed code runs and checks them."""
 import json
 from collections.abc import Iterator
+import re
 from datetime import date, timedelta
 
-from app import gemini, rules
+from app import gemini, repair, rules
 from app import travel_data as td
 
 MAX_ROUNDS = 14
@@ -74,6 +75,8 @@ class ToolError(Exception):
 
 
 class Planner:
+    tools = TOOLS
+
     def __init__(self, traveller: dict):
         self.traveller = traveller
         self.brief: dict | None = None
@@ -168,7 +171,7 @@ class Planner:
         return {"asked": True}, []
 
     def call(self, name: str, args: dict):
-        if name not in {t["name"] for t in TOOLS}:
+        if name not in {t["name"] for t in self.tools}:
             return {"error": "Unknown tool"}, []
         try:
             return getattr(self, name)(**args)
@@ -178,16 +181,152 @@ class Planner:
             return {"error": "Invalid arguments. Check the tool description."}, []
 
 
+REPAIR_SYSTEM = """You are Kooltrip, an agent that repairs business trips for an executive's assistant.
+{name}, {role} at {company}, has a booked trip and a flight is delayed. All travel data is simulated.
+Goal: propose the one repair that saves the most meetings. You work only through the tools.
+
+How to work:
+1. Call get_delay and find_routes together.
+2. Call check_route for every route found, all together.
+3. Among the routes without problems, choose the one that keeps the most meetings at their time, then the cheapest,
+   then the earliest arrival. Call propose_repair once.
+
+Rules:
+- For each meeting, use only an action listed for it by check_route.
+- Write exactly one message for each entry of messages_needed: "to" is that entry, copied exactly (for example "m1" or "hotel").
+- Messages are in English, polite, 2 or 3 short sentences, written by the office of {name}. Refer to {name} by full name,
+  never "I" or "my". Say that a flight was delayed, what is requested (a new meeting time, an online meeting, or new
+  hotel dates), and ask for confirmation. The exact date and time, the greeting and the signature are added automatically
+  under your text: never write any date, day, time or number yourself, and do not say when {name} will arrive.
+  Never mention visas, passports, prices or other meetings. No placeholders in brackets.
+- Never say that a change is already made. Only a person can approve it.
+- Use the name, never he or she.
+- Write title and reason in {language}. The reason is one or two short, plain sentences based only on tool results: which
+  meetings this route saves, why a faster one was ruled out, and which meeting changes. Call meetings by their title.
+  Do not compare costs. Do not state prices or exact times."""
+
+REPAIR_TOOLS = [
+    _tool("get_delay", "The delay, and the meetings at risk if nothing is done."),
+    _tool("find_routes", "Every route that can still reach the destination."),
+    _tool("check_route", "Check one route: visas, connections, meetings, hotel dates, cost.", {"outbound_id": _text("Route id")}),
+    _tool("propose_repair", "Show the repair to the user for approval. Ends the work.", {
+        "outbound_id": _text("Route id"),
+        "meeting_changes": {"type": "ARRAY", "description": "Only the meetings that change", "items": {"type": "OBJECT", "properties": {
+            "meeting_id": _text("Meeting id"), "action": _text("What to do", enum=["move", "online"]),
+            "new_start": _text("Only for move: a start offered by check_route")}, "required": ["meeting_id", "action"]}},
+        "title": _text("Short title, at most 6 words"), "reason": _text("One or two sentences"),
+        "messages": {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {
+            "to": _text("Meeting id, or hotel"), "subject": _text("Subject"), "body": _text("Message")},
+            "required": ["to", "subject", "body"]}}}),
+]
+
+
+FORBIDDEN = re.compile(r"visa|passport|passeport|\[|\d|\b(january|february|march|april|june|july|august|september|october|november|december"
+                       r"|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.IGNORECASE)
+
+
+def _day(value: str) -> str:
+    day = date.fromisoformat(value[:10])
+    return f"{day:%A} {day.day} {day:%B %Y}"
+
+
+class Repairer(Planner):
+    tools = REPAIR_TOOLS
+
+    def __init__(self, traveller: dict, trip: dict):
+        super().__init__(traveller)
+        self.trip = trip
+        self.brief = trip["brief"]
+        self.routes = [r["id"] for r in repair.find_routes(repair.chosen_plan(trip), trip["disruption"])]
+
+    def get_delay(self):
+        delay = self.trip["disruption"]
+        return {"delay": delay, "meetings": rules.meetings_in(self.brief, self.traveller["id"])}, [("at_risk", {"count": len(delay["at_risk"])})]
+
+    def find_routes(self):
+        found = [rules.flight_summary(td.get_itinerary(r, self.trip["disruption"])) for r in self.routes]
+        return {"routes": [{k: r[k] for k in ("id", "carrier", "dep", "arr", "via")} for r in found]}, [("routes", {"count": len(found)})]
+
+    def _need_route(self, outbound_id):
+        if outbound_id not in self.routes:
+            raise ToolError(f"Unknown route. Choose one of: {', '.join(self.routes)}")
+
+    def check_route(self, outbound_id):
+        self._need_route(outbound_id)
+        options = repair.meeting_options(self.traveller, self.trip, outbound_id)
+        checked = repair.evaluate(self.traveller, self.trip, outbound_id, {m: o[0] for m, o in options.items() if o})
+        result = {k: checked[k] for k in ("problems", "warnings", "check_in", "check_out", "hotel_changed", "difference_xaf")}
+        result.update(arrival=checked["outbound"]["arr"], hotel=checked["hotel"]["name"], meeting_actions=options,
+                      messages_needed=repair.messages_needed(checked))
+        step = {"ok": not checked["problems"], "problems": checked["problems"], "arr": checked["outbound"]["arr"],
+                "via": [v["city"] for v in checked["outbound"]["via"]]}
+        return result, [("route_check", step)]
+
+    def propose_repair(self, outbound_id, title, reason, messages, meeting_changes=()):
+        self._need_route(outbound_id)
+        options = repair.meeting_options(self.traveller, self.trip, outbound_id)
+        changes = {}
+        for item in meeting_changes:
+            change = {"action": item["action"]}
+            if item["action"] == "move":
+                change["start"] = str(item.get("new_start"))[:16]
+            if change not in options.get(item["meeting_id"], []):
+                raise ToolError(f"This change is not possible for {item['meeting_id']}. Possible: {json.dumps(options)}")
+            changes[item["meeting_id"]] = change
+        checked = repair.evaluate(self.traveller, self.trip, outbound_id, changes)
+        if checked["problems"]:
+            raise ToolError(f"Refused, this repair is not valid: {json.dumps(checked['problems'])}")
+        self.outcome = {"type": "repair", "repair": {**checked, "changes": changes, "title": str(title)[:80], "reason": str(reason)[:400],
+                                                     "messages": self._check_messages(checked, messages)}}
+        return {"shown": True}, []
+
+    def _check_messages(self, checked: dict, messages: list) -> list[dict]:
+        """The AI writes the words. Fixed code adds the dates and times, so they cannot be wrong."""
+        meetings = {m["id"]: m for m in checked["meetings"]}
+        hotel, name = checked["hotel"]["name"], self.traveller["name"]
+        needed = repair.messages_needed(checked)
+        written = {"hotel" if m["to"] == hotel else str(m["to"]): m for m in messages}
+        mistakes, ready = [], []
+        if set(written) != set(needed) or len(messages) != len(needed):
+            raise ToolError(f"Write exactly one message for each of: {needed}")
+        for to in needed:
+            subject, body = str(written[to]["subject"])[:150], str(written[to]["body"])[:1000].strip()
+            if FORBIDDEN.search(f"{subject} {body}"):
+                mistakes.append(f"{to}: remove every date, number, visa or passport detail and bracket from subject and body")
+            if name not in body:
+                mistakes.append(f"{to}: refer to {name} by full name")
+            if to == "hotel":
+                contact, fact = hotel, f"New dates: check-in {_day(checked['check_in'])}, check-out {_day(checked['check_out'])}."
+            else:
+                meeting = meetings[to]
+                label = "Online meeting, at the original time" if meeting["action"] == "online" else "Proposed new time"
+                contact, fact = meeting["with"], f"{label}: {_day(meeting['start'])} at {meeting['start'][11:16]}, {self.brief['city']} time."
+            ready.append({"to": to, "contact": contact, "subject": subject,
+                          "body": f"Hello,\n\n{body}\n\n{fact}\n\nKind regards,\nOffice of {name}, {self.traveller['company']}"})
+        if mistakes:
+            raise ToolError("Correct the messages. " + "; ".join(mistakes))
+        return ready
+
+
 def plan_trip(traveller: dict, request: str, lang: str) -> Iterator[dict]:
     """Yield steps as they happen, then one outcome: plans, question or error."""
-    planner = Planner(traveller)
     system = SYSTEM.format(name=traveller["name"], role=traveller["role"], company=traveller["company"],
                            home=traveller["home_airport"], language=LANGUAGES[lang])
-    contents = [{"role": "user", "parts": [{"text": f"Trip request:\n{request}"}]}]
+    yield from _run(Planner(traveller), system, f"Trip request:\n{request}")
+
+
+def repair_trip(traveller: dict, trip: dict, lang: str) -> Iterator[dict]:
+    """Yield steps as they happen, then one outcome: repair or error."""
+    system = REPAIR_SYSTEM.format(name=traveller["name"], role=traveller["role"], company=traveller["company"], language=LANGUAGES[lang])
+    yield from _run(Repairer(traveller, trip), system, "The delay was just announced. Repair the trip.")
+
+
+def _run(planner: Planner, system: str, start: str) -> Iterator[dict]:
+    contents = [{"role": "user", "parts": [{"text": start}]}]
     seen = set()
     for _ in range(MAX_ROUNDS):
         try:
-            message = gemini.generate(system, contents, TOOLS)
+            message = gemini.generate(system, contents, planner.tools)
         except gemini.AIUnavailable as error:
             yield {"type": "error", "code": error.code}
             return

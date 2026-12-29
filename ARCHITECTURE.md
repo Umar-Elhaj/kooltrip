@@ -42,11 +42,13 @@ The API key stays on the server and is never sent to the browser.
 |---|---|---|
 | Understands the request | Calculates budget and currency | Chooses the plan |
 | Chooses which tools to use | Checks dates, time zones, passport validity and conflicts | Approves bookings and changes |
-| Explains options and drafts messages | Blocks any action without approval | Approves messages |
+| Explains options and drafts messages (fixed code adds the dates) | Blocks any action without approval | Approves messages |
 
 ## Agent tools
 
-`get_traveller`, `get_meetings`, `check_entry_rules`, `search_flights`, `search_hotels`, `validate_plan`, `propose_plans`, `find_affected_items`, `propose_repair`, `draft_message`, `request_approval`
+Planning: `set_trip_brief`, `get_meetings`, `check_entry`, `search_flights`, `search_hotels`, `check_plan`, `propose_plans`, `ask_user`
+
+Repair: `get_delay`, `find_routes`, `check_route`, `propose_repair` (includes the draft messages)
 
 Booking is not an AI tool. The server does it only after the person clicks Approve.
 
@@ -54,7 +56,7 @@ Booking is not an AI tool. The server does it only after the person clicks Appro
 
 | Topic | Choice |
 |---|---|
-| Host | Render free web service (proposed), from a private GitHub repository |
+| Host | Render free web service, from a GitHub repository |
 | Secrets | Gemini key stored in the host's settings, never in the code |
 | Access | Access code for judges, plus a daily limit so strangers cannot use up our Gemini quota |
 | Data | Simulated trips only. Free storage is erased on restart, so the demo data is recreated automatically |

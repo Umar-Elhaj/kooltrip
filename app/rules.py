@@ -35,6 +35,10 @@ def _leg_times(leg: dict) -> tuple[datetime, datetime]:
     return td.local_time(leg["dep"], leg["from"]), td.local_time(leg["arr"], leg["to"])
 
 
+def connection_gaps(legs: list[dict]) -> list[timedelta]:
+    return [_leg_times(after)[0] - _leg_times(before)[1] for before, after in zip(legs, legs[1:])]
+
+
 def flight_summary(itinerary: dict) -> dict:
     legs = itinerary["legs"]
     airports = td.load("places")["airports"]
@@ -50,6 +54,8 @@ def flight_summary(itinerary: dict) -> dict:
 def search_flights(origin: str, destination: str, first: date, last: date) -> list[dict]:
     found = []
     for item in td.load("flights")["itineraries"]:
+        if item.get("repair_only"):
+            continue
         flight = flight_summary(td.get_itinerary(item["id"]))
         if (flight["from"], flight["to"]) == (origin, destination) and first.isoformat() <= flight["dep"][:10] <= last.isoformat():
             found.append(flight)
@@ -61,11 +67,13 @@ def meetings_in(brief: dict, traveller_id: str) -> list[dict]:
             if m["city"] == brief["city"] and brief["start"] <= m["start"][:10] <= brief["end"]]
 
 
-def evaluate_plan(traveller: dict, brief: dict, outbound_id: str, return_id: str, hotel_id: str) -> dict:
-    """Full calculation of a plan. Any entry in 'problems' makes the plan invalid."""
+def evaluate_plan(traveller: dict, brief: dict, outbound_id: str, return_id: str, hotel_id: str,
+                  disruption: dict | None = None, changes: dict | None = None, flights_xaf: int | None = None) -> dict:
+    """Full calculation of a plan. Any entry in 'problems' makes the plan invalid.
+    A repair adds the delay, the changed meetings and the flight cost already paid."""
     places = td.load("places")
     airport = brief["airport"]
-    out, back = td.get_itinerary(outbound_id), td.get_itinerary(return_id)
+    out, back = td.get_itinerary(outbound_id, disruption), td.get_itinerary(return_id)
     hotel = next((h for h in td.load("hotels") if h["id"] == hotel_id), None)
     if not out or not back or not hotel:
         return {"problems": [{"code": "unknown_option"}], "warnings": []}
@@ -83,8 +91,7 @@ def evaluate_plan(traveller: dict, brief: dict, outbound_id: str, return_id: str
     country = places["airports"][airport]["country"]
     problems += entry_problems(traveller, country, "entry", arrival.date(), departure.date())
     for legs in (out["legs"], back["legs"]):
-        for before, after in zip(legs, legs[1:]):
-            gap = _leg_times(after)[0] - _leg_times(before)[1]
+        for before, after, gap in zip(legs, legs[1:], connection_gaps(legs)):
             if gap < timedelta(minutes=places["min_connection_minutes"]):
                 problems.append({"code": "connection_too_short", "airport": before["to"]})
             hub = places["airports"][before["to"]]["country"]
@@ -94,21 +101,32 @@ def evaluate_plan(traveller: dict, brief: dict, outbound_id: str, return_id: str
     transfer = places["transfer_minutes"][airport]
     ready = arrival + timedelta(minutes=places["arrival_buffer_minutes"])
     for m in meetings_in(brief, traveller["id"]):
-        start = td.local_time(m["start"], airport)
-        margin = int((start - ready) / timedelta(minutes=1)) - transfer[m["district"]]
-        leave = start + timedelta(minutes=m["minutes"] + transfer[m["district"]] + places["departure_buffer_minutes"])
+        change = (changes or {}).get(m["id"], {"action": "keep"})
+        start_text = change.get("start") or m["start"]
+        start = td.local_time(start_text, airport)
+        travel = 0 if change["action"] == "online" else transfer[m["district"]]
+        margin = int((start - ready) / timedelta(minutes=1)) - travel
+        leave = start + timedelta(minutes=m["minutes"] + travel + places["departure_buffer_minutes"])
         ok = margin >= 0 and leave <= departure
-        meetings.append({"id": m["id"], "title": m["title"], "start": m["start"], "margin_minutes": margin, "ok": ok,
+        meetings.append({"id": m["id"], "title": m["title"], "with": m["with"], "district": m["district"], "minutes": m["minutes"],
+                         "start": start_text, "original_start": m["start"], "action": change["action"], "margin_minutes": margin, "ok": ok,
                          "hotel_minutes": places["district_minutes"][hotel["district"]][m["district"]]})
         if not ok:
             problems.append({"code": "misses_meeting", "meeting": m["title"]})
+    meetings.sort(key=lambda m: m["start"])
+    for first, second in zip(meetings, meetings[1:]):
+        travel = 0 if "online" in (first["action"], second["action"]) else places["district_minutes"][first["district"]][second["district"]]
+        free = td.local_time(first["start"], airport) + timedelta(minutes=first["minutes"] + travel)
+        if free > td.local_time(second["start"], airport):
+            problems.append({"code": "meetings_overlap", "meeting": second["title"]})
     if meetings and arrival.hour < 6 and meetings[0]["start"][:10] == out_info["arr"][:10]:
         warnings.append({"code": "short_rest"})
 
     # A room is needed for the night before an arrival earlier than 06:00.
     check_in = (arrival - timedelta(hours=6)).date()
     nights = max((departure.date() - check_in).days, 1)
-    flights_xaf = out_info["price_xaf"] + back_info["price_xaf"]
+    if flights_xaf is None:
+        flights_xaf = out_info["price_xaf"] + back_info["price_xaf"]
     hotel_xaf = td.to_xaf(hotel["price_per_night"] * nights, hotel["currency"])
     total = flights_xaf + hotel_xaf
     budget = brief["budget_xaf"]

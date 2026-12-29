@@ -22,8 +22,8 @@
         <textarea id="request" rows="4" minlength="10" maxlength="1000" required></textarea>
         <button type="submit" data-t="submit"></button>
       </form>
-      <ol id="steps" aria-live="polite"></ol>
-      <div id="status" role="status"></div>
+      <ol id="steps" class="steps" aria-live="polite"></ol>
+      <div id="status" class="status" role="status"></div>
       <form id="answer" hidden>
         <label for="reply" id="question"></label>
         <textarea id="reply" rows="2" maxlength="500" required></textarea>
@@ -46,7 +46,33 @@
       <h2 id="plans-title"></h2>
       <p id="plans-lead"></p>
       <div id="cards"></div>
+      <div id="delay-box" hidden>
+        <p data-t="delayLead"></p>
+        <button id="delay" type="button" class="dark" data-t="delay"></button>
+      </div>
     </section>
+    <section id="repair" aria-labelledby="repair-title" hidden>
+      <h2 id="repair-title"></h2>
+      <div class="columns">
+        <div>
+          <div id="alert"></div>
+          <h3 data-t="impact"></h3>
+          <ul id="impact"></ul>
+          <ol id="repair-steps" class="steps" aria-live="polite"></ol>
+          <div id="repair-status" class="status" role="status"></div>
+          <button id="retry" type="button" class="dark" data-t="retry" hidden></button>
+          <div id="messages" hidden>
+            <h3 id="messages-title"></h3>
+            <div id="message-list"></div>
+          </div>
+        </div>
+        <div id="repair-card"></div>
+      </div>
+    </section>
+    <details id="log" hidden>
+      <summary data-t="log"></summary>
+      <ol id="log-list"></ol>
+    </details>
   </main>
   <script src="app.js"></script>
 </body>

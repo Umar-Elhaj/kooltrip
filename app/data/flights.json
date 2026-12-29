@@ -11,6 +11,9 @@
     "LL602": {"carrier": "Lumen Lines", "from": "CDG", "to": "DXB", "dep": "2027-02-10T10:00", "arr": "2027-02-10T19:50"},
     "LL505": {"carrier": "Lumen Lines", "from": "DLA", "to": "CDG", "dep": "2027-02-10T17:00", "arr": "2027-02-10T23:50"},
     "LL606": {"carrier": "Lumen Lines", "from": "CDG", "to": "DXB", "dep": "2027-02-11T01:30", "arr": "2027-02-11T11:20"},
+    "SW414": {"carrier": "Straitwing", "from": "IST", "to": "DXB", "dep": "2027-02-11T06:30", "arr": "2027-02-11T11:50"},
+    "LL710": {"carrier": "Lumen Lines", "from": "IST", "to": "CDG", "dep": "2027-02-10T15:00", "arr": "2027-02-10T16:40"},
+    "LL612": {"carrier": "Lumen Lines", "from": "CDG", "to": "DXB", "dep": "2027-02-10T21:40", "arr": "2027-02-11T07:30"},
     "BA203": {"carrier": "Blue Acacia Air", "from": "DXB", "to": "ADD", "dep": "2027-02-13T09:45", "arr": "2027-02-13T12:45"},
     "BA102": {"carrier": "Blue Acacia Air", "from": "ADD", "to": "DLA", "dep": "2027-02-13T14:30", "arr": "2027-02-13T17:30"},
     "SW413": {"carrier": "Straitwing", "from": "DXB", "to": "IST", "dep": "2027-02-13T14:20", "arr": "2027-02-13T18:00"},
@@ -23,10 +26,13 @@
     {"id": "out-cdg-late", "legs": ["LL505", "LL606"], "price": 455000, "currency": "XAF"},
     {"id": "out-ist-late", "legs": ["SW314", "SW416"], "price": 510000, "currency": "XAF"},
     {"id": "out-add-next", "legs": ["BA101", "BA204"], "price": 412000, "currency": "XAF"},
+    {"id": "out-ist-next", "legs": ["SW310", "SW414"], "price": 486000, "currency": "XAF", "repair_only": true},
+    {"id": "out-ist-cdg", "legs": ["SW310", "LL710", "LL612"], "price": 340000, "currency": "XAF", "repair_only": true},
     {"id": "back-add", "legs": ["BA203", "BA102"], "price": 398000, "currency": "XAF"},
     {"id": "back-ist", "legs": ["SW413", "SW311"], "price": 471000, "currency": "XAF"}
   ],
   "disruptions": [
-    {"id": "delay-ba101", "leg": "BA101", "delay_minutes": 240, "announced_at": "2027-02-10T11:45", "airport": "DLA", "reason": "Late arrival of the aircraft", "rebooking_fee": 0}
+    {"id": "delay-ba101", "leg": "BA101", "delay_minutes": 240, "announced_at": "2027-02-10T11:45", "airport": "DLA", "reason": "late_aircraft", "rebooking_fee": 0},
+    {"id": "delay-sw412", "leg": "SW412", "delay_minutes": 1320, "announced_at": "2027-02-10T09:30", "airport": "IST", "reason": "technical", "rebooking_fee": 0}
   ]
 }

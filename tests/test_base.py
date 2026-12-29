@@ -58,9 +58,10 @@ def test_flight_times_are_realistic():
 def test_connections_are_possible():
     minimum = timedelta(minutes=td.load("places")["min_connection_minutes"])
     for item in td.load("flights")["itineraries"]:
-        first, second = td.get_itinerary(item["id"])["legs"]
-        assert first["to"] == second["from"]
-        assert td.local_time(second["dep"], second["from"]) - td.local_time(first["arr"], first["to"]) >= minimum, item["id"]
+        legs = td.get_itinerary(item["id"])["legs"]
+        for first, second in zip(legs, legs[1:]):
+            assert first["to"] == second["from"]
+            assert td.local_time(second["dep"], second["from"]) - td.local_time(first["arr"], first["to"]) >= minimum, item["id"]
 
 
 def test_demo_story_holds():

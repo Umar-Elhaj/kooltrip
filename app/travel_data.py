@@ -1,7 +1,7 @@
 """Simulated travel data. Every screen and tool reads it through this module,
 so real travel services can replace the JSON files later."""
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -34,12 +34,20 @@ def get_entry_rule(nationality: str, country: str) -> dict | None:
     return next((r for r in rules if r["nationality"] == nationality and r["country"] == country), None)
 
 
-def get_itinerary(itinerary_id: str) -> dict | None:
+def _delayed(leg: dict, minutes: int) -> dict:
+    moved = {k: (datetime.fromisoformat(leg[k]) + timedelta(minutes=minutes)).isoformat(timespec="minutes") for k in ("dep", "arr")}
+    return {**leg, **moved}
+
+
+def get_itinerary(itinerary_id: str, disruption: dict | None = None) -> dict | None:
     flights = load("flights")
     found = next((i for i in flights["itineraries"] if i["id"] == itinerary_id), None)
     if found is None:
         return None
-    return {**found, "legs": [{"id": leg, **flights["legs"][leg]} for leg in found["legs"]]}
+    legs = [{"id": leg, **flights["legs"][leg]} for leg in found["legs"]]
+    if disruption:
+        legs = [_delayed(leg, disruption["delay_minutes"]) if leg["id"] == disruption["leg"] else leg for leg in legs]
+    return {**found, "legs": legs}
 
 
 def to_xaf(amount: float, currency: str) -> int:

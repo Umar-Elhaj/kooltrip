@@ -28,6 +28,10 @@ Create AI Agents Championship, Dubai. Newest decisions go at the bottom of the t
 | D20 | 2026-12-26 | Keep 10 to 13 February 2027 and include Ramadan in the calendar data | The dates are expected to fall in Ramadan. Planning around shorter hours shows local understanding |
 | D21 | 2026-12-26 | Use Gemini 3.5 Flash-Lite first, Gemini 3.6 Flash as backup. Replaces D14 | In our test, one step took about 4 seconds instead of 19 |
 | D22 | 2026-12-26 | Fixed code rechecks every plan; the AI has no booking tool | An AI mistake cannot show an invalid plan or book anything |
+| D23 | 2026-12-29 | Every plan a user can approve has its own delay and one valid repair | The demo works whichever plan the jury chooses |
+| D24 | 2026-12-29 | In messages, the AI writes the text and fixed code adds dates and times | A wrong date cannot reach a client, and repairs succeed more reliably |
+| D25 | 2026-12-29 | Messages to contacts are in English, even with the French screen | The contacts in the demo are in Dubai |
+| D26 | 2026-12-29 | Leave the expense report out of the first version | We are one day behind; the action log and costs are already shown |
 
 ## Open questions
 

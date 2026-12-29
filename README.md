@@ -32,4 +32,6 @@ Then open http://localhost:8000. Copy `.env.example` to `.env` and add a Gemini 
 | `DELETE /api/trips/{id}` | Delete a trip and its log | Ready |
 | `POST /api/trips/{id}/plan` | Agent proposes plans, steps shown live | Ready |
 | `POST /api/trips/{id}/approve` | A person approves a plan | Ready |
-| `POST /api/trips/{id}/disrupt` | Simulate the flight delay | Planned 28 Dec |
+| `POST /api/trips/{id}/disrupt` | Simulate the flight delay and show what it breaks | Ready |
+| `POST /api/trips/{id}/repair` | Agent proposes one repair, steps shown live | Ready |
+| `POST /api/trips/{id}/approve-repair` | A person approves the repair and the messages | Ready |

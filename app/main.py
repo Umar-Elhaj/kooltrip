@@ -13,7 +13,7 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app import agent, db, rules, travel_data
+from app import agent, db, repair, rules, travel_data
 
 ROOT = Path(__file__).parent.parent
 load_dotenv(ROOT / ".env")
@@ -47,6 +47,39 @@ class PlanRequest(BaseModel):
 
 class Approval(BaseModel):
     plan_id: str = Field(max_length=10)
+
+
+class RepairRequest(BaseModel):
+    lang: Literal["en", "fr"] = "en"
+
+
+def check_daily_limit() -> None:
+    if db.planning_runs_today() >= int(os.getenv("DAILY_PLAN_LIMIT", "40")):
+        raise HTTPException(429, "daily_limit")
+
+
+def stream_agent(trip_id: str, events, finish) -> StreamingResponse:
+    """Send each step as it happens and always save how the work ended."""
+    def stream():
+        outcome = None
+        try:
+            for event in events:
+                if event["type"] == "step":
+                    db.log_step(trip_id, event["code"], event["data"])
+                else:
+                    outcome = event
+                    finish(trip_id, outcome)
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+        finally:
+            if outcome is None:
+                finish(trip_id, None)
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+def new_reference() -> str:
+    return f"SIM-{secrets.token_hex(3).upper()}"
 
 
 def find_trip(trip_id: str) -> dict:
@@ -95,35 +128,19 @@ def delete_trip(trip_id: str):
 def plan_trip(trip_id: str, body: PlanRequest):
     """Stream the agent's work, one JSON object per line."""
     find_trip(trip_id)
-    if db.planning_runs_today() >= int(os.getenv("DAILY_PLAN_LIMIT", "40")):
-        raise HTTPException(429, "daily_limit")
+    check_daily_limit()
     if not db.start_planning(trip_id, (body.reply or "").strip() or None):
         raise HTTPException(409, "not_plannable")
     db.count_planning_run()
     trip = find_trip(trip_id)
     traveller = travel_data.get_traveller(trip["traveller_id"])
 
-    def stream():
-        outcome = None
-        try:
-            for event in agent.plan_trip(traveller, trip["request"], body.lang):
-                if event["type"] == "step":
-                    db.log_step(trip_id, event["code"], event["data"])
-                else:
-                    outcome = event
-                    db.finish_planning(trip_id, outcome)
-                yield json.dumps(event, ensure_ascii=False) + "\n"
-        finally:
-            if outcome is None:
-                db.finish_planning(trip_id, None)
-
-    return StreamingResponse(stream(), media_type="application/x-ndjson",
-                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+    return stream_agent(trip_id, agent.plan_trip(traveller, trip["request"], body.lang), db.finish_planning)
 
 
 @app.post("/api/trips/{trip_id}/approve", dependencies=[Depends(check_access)])
 def approve(trip_id: str, body: Approval):
-    """The only place where bookings are made, and only after a person clicks Approve."""
+    """Bookings are made here, and only after a person clicks Approve."""
     trip = find_trip(trip_id)
     plan = next((p for p in trip["plans"] or [] if p["id"] == body.plan_id), None)
     if trip["status"] != "plans_ready" or plan is None:
@@ -132,9 +149,57 @@ def approve(trip_id: str, body: Approval):
     checked = rules.evaluate_plan(traveller, trip["brief"], plan["outbound"]["id"], plan["return"]["id"], plan["hotel"]["id"])
     if checked["problems"] or checked["total_xaf"] != plan["total_xaf"]:
         raise HTTPException(409, "plan_changed")
-    bookings = [{"type": kind, "item": plan[kind]["id"], "reference": f"SIM-{secrets.token_hex(3).upper()}"}
+    bookings = [{"type": kind, "item": plan[kind]["id"], "reference": new_reference()}
                 for kind in ("outbound", "return", "hotel")]
     if not db.approve_plan(trip_id, plan["id"], bookings):
+        raise HTTPException(409, "nothing_to_approve")
+    return find_trip(trip_id)
+
+
+@app.post("/api/trips/{trip_id}/disrupt", dependencies=[Depends(check_access)])
+def disrupt(trip_id: str):
+    """Demo button: delay a flight of the booked trip and show what it breaks."""
+    trip = find_trip(trip_id)
+    if trip["status"] != "booked":
+        raise HTTPException(409, "not_booked")
+    plan = repair.chosen_plan(trip)
+    disruption = repair.find_disruption(plan["outbound"]["id"])
+    if disruption is None:
+        raise HTTPException(409, "no_disruption")
+    traveller = travel_data.get_traveller(trip["traveller_id"])
+    if not db.report_delay(trip_id, repair.describe_delay(traveller, plan, trip["brief"], disruption)):
+        raise HTTPException(409, "not_booked")
+    return find_trip(trip_id)
+
+
+@app.post("/api/trips/{trip_id}/repair", dependencies=[Depends(check_access)])
+def repair_trip(trip_id: str, body: RepairRequest):
+    """Stream the agent's repair work, one JSON object per line. Nothing is changed yet."""
+    find_trip(trip_id)
+    check_daily_limit()
+    if not db.start_repair(trip_id):
+        raise HTTPException(409, "not_repairable")
+    db.count_planning_run()
+    trip = find_trip(trip_id)
+    traveller = travel_data.get_traveller(trip["traveller_id"])
+    return stream_agent(trip_id, agent.repair_trip(traveller, trip, body.lang), db.finish_repair)
+
+
+@app.post("/api/trips/{trip_id}/approve-repair", dependencies=[Depends(check_access)])
+def approve_repair(trip_id: str):
+    """Bookings change and messages leave (simulated) only here, after a person approves."""
+    trip = find_trip(trip_id)
+    proposal = trip["repair"]
+    if trip["status"] != "repair_ready" or proposal is None:
+        raise HTTPException(409, "nothing_to_approve")
+    traveller = travel_data.get_traveller(trip["traveller_id"])
+    checked = repair.evaluate(traveller, trip, proposal["outbound"]["id"], proposal["changes"])
+    if checked["problems"] or checked["total_xaf"] != proposal["total_xaf"]:
+        raise HTTPException(409, "plan_changed")
+    changed = {"outbound"} | ({"hotel"} if checked["hotel_changed"] else set())
+    bookings = [{"type": b["type"], "item": proposal[b["type"]]["id"],
+                 "reference": new_reference() if b["type"] in changed else b["reference"]} for b in trip["bookings"]]
+    if not db.approve_repair(trip_id, bookings, len(proposal["messages"])):
         raise HTTPException(409, "nothing_to_approve")
     return find_trip(trip_id)
 

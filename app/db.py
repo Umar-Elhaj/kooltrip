@@ -26,10 +26,11 @@ CREATE TABLE IF NOT EXISTS events (
 """
 # Columns added after the first version; existing databases are upgraded, not erased.
 NEW_COLUMNS = {
-    "trips": {"brief": "TEXT", "plans": "TEXT", "question": "TEXT", "chosen_plan": "TEXT", "bookings": "TEXT"},
+    "trips": {"brief": "TEXT", "plans": "TEXT", "question": "TEXT", "chosen_plan": "TEXT", "bookings": "TEXT",
+              "disruption": "TEXT", "repair": "TEXT"},
     "events": {"data": "TEXT"},
 }
-JSON_COLUMNS = ("brief", "plans", "bookings")
+JSON_COLUMNS = ("brief", "plans", "bookings", "disruption", "repair")
 
 
 @contextmanager
@@ -55,6 +56,7 @@ def init() -> None:
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
         # A restart interrupts any planning in progress.
         conn.execute("UPDATE trips SET status = 'received' WHERE status = 'planning'")
+        conn.execute("UPDATE trips SET status = 'disrupted' WHERE status = 'repairing'")
 
 
 def _now() -> str:
@@ -141,6 +143,50 @@ def approve_plan(trip_id: str, plan_id: str, bookings: list[dict]) -> bool:
             _log(conn, trip_id, "approved", f"A person approved plan {plan_id}")
             _log(conn, trip_id, "booked", "Simulated bookings created", {"bookings": bookings})
         return bool(changed)
+
+
+def _move(conn, trip_id: str, before: tuple, after: str, **columns) -> bool:
+    """Change the status only from an expected one, so a double click does nothing."""
+    fields = "".join(f", {name} = ?" for name in columns)
+    marks = ", ".join("?" * len(before))
+    return conn.execute(f"UPDATE trips SET status = ?{fields} WHERE id = ? AND status IN ({marks})",
+                        (after, *(json.dumps(v) for v in columns.values()), trip_id, *before)).rowcount > 0
+
+
+def report_delay(trip_id: str, disruption: dict) -> bool:
+    with connect() as conn:
+        changed = _move(conn, trip_id, ("booked",), "disrupted", disruption=disruption)
+        if changed:
+            _log(conn, trip_id, "delay_reported", f"Flight {disruption['leg']} delayed")
+        return changed
+
+
+def start_repair(trip_id: str) -> bool:
+    with connect() as conn:
+        changed = _move(conn, trip_id, ("disrupted",), "repairing")
+        if changed:
+            _log(conn, trip_id, "repair_started", "The agent started the repair")
+        return changed
+
+
+def finish_repair(trip_id: str, outcome: dict | None) -> None:
+    with connect() as conn:
+        if outcome and outcome["type"] == "repair":
+            if _move(conn, trip_id, ("repairing",), "repair_ready", repair=outcome["repair"]):
+                _log(conn, trip_id, "repair_ready", "Repair waiting for approval")
+        elif _move(conn, trip_id, ("repairing",), "disrupted"):
+            _log(conn, trip_id, "repair_stopped", outcome["code"] if outcome else "interrupted")
+
+
+def approve_repair(trip_id: str, bookings: list[dict], message_count: int) -> bool:
+    with connect() as conn:
+        changed = _move(conn, trip_id, ("repair_ready",), "repaired", bookings=bookings)
+        if changed:
+            _log(conn, trip_id, "repair_approved", "A person approved the repair")
+            _log(conn, trip_id, "rebooked", "Simulated bookings updated", {"bookings": bookings})
+            if message_count:
+                _log(conn, trip_id, "messages_sent", "Simulated messages sent", {"count": message_count})
+        return changed
 
 
 def planning_runs_today() -> int:
