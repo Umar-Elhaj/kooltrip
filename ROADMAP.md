@@ -58,7 +58,7 @@ Never cut: approval before booking, replanning after the delay, data protection,
 
 | Risk | Response |
 |---|---|
-| Registration closes early in January | Register on 30 December at the latest |
+| Registration closed on 28 December 2026 (official page, checked 29 December) | If not registered, write to the organizers at once. Project submission runs until 4 January 2027 |
 | Free Gemini limit reached | Keep AI calls low; show a clear message; keep a recorded demo |
 | Strong competitors: Otto, Navan and Mindtrip | Lead with whole-trip repair, passport-aware routes and the assistant's role; never claim nobody else rebooks |
 | The online link is asleep or down when judges open it | Test it before submission; warn about the one-minute wake-up; provide the video |
